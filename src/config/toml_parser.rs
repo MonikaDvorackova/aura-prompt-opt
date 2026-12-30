@@ -3,6 +3,7 @@ use super::schema::AuraConfig;
 
 pub fn parse_toml(input: &str) -> Result<AuraConfig> {
     let config: AuraConfig = toml::from_str(input)?;
+    config.validate()?;
     Ok(config)
 }
 
@@ -74,5 +75,26 @@ turn_depth = 20
     fn test_parse_error_on_invalid_toml() {
         let result = parse_toml("not valid toml [[[");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_agent_settings() {
+        for setting in [
+            "name = '  '
+system_prompt = 'ok'",
+            "name = 'ok'
+system_prompt = ''",
+            "name = 'ok'
+system_prompt = 'ok'
+temperature = 2.1",
+            "name = 'ok'
+system_prompt = 'ok'
+turn_depth = 0",
+        ] {
+            let input = format!("[llm]\nprovider = 'ollama'\nmodel = 'test'\n[agent]\n{setting}");
+            assert!(parse_toml(&input).is_err(), "{setting}");
+        }
+        let input = format!("{MINIMAL_TOML}\n[orchestration]\nquality_threshold = 1.1");
+        assert!(parse_toml(&input).is_err());
     }
 }
