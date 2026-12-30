@@ -15,6 +15,33 @@ pub struct AuraConfig {
     pub orchestration: Option<OrchestrationConfig>,
 }
 
+impl AuraConfig {
+    /// Validate agent settings after deserialization or programmatic edits.
+    pub fn validate(&self) -> crate::Result<()> {
+        let agent = &self.agent;
+        if agent.name.trim().is_empty() {
+            return Err(crate::Error::Config("agent.name cannot be empty".into()));
+        }
+        if agent.system_prompt.trim().is_empty() {
+            return Err(crate::Error::Config("agent.system_prompt cannot be empty".into()));
+        }
+        if let Some(temperature) = agent.temperature {
+            if !(0.0..=2.0).contains(&temperature) {
+                return Err(crate::Error::Config("agent.temperature must be in [0, 2]".into()));
+            }
+        }
+        if agent.turn_depth == Some(0) {
+            return Err(crate::Error::Config("agent.turn_depth must be positive".into()));
+        }
+        if let Some(orchestration) = &self.orchestration {
+            if !(0.0..=1.0).contains(&orchestration.quality_threshold) {
+                return Err(crate::Error::Config("orchestration.quality_threshold must be in [0, 1]".into()));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "provider", rename_all = "lowercase")]
 pub enum LlmConfig {
